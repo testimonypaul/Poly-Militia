@@ -121,29 +121,22 @@ function phoneBrowserWithoutVault() {
 
 export function WalletChooser({ open, onClose, onAsentum, onAseVault, busy }) {
   if (!open) return null;
-  const optionClass = 'w-full text-left rounded-xl border border-slate-700 bg-[#0a0d1f] px-4 py-3 hover:border-cyan-400 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Connect a wallet" onClick={onClose}>
-      <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-[#0e1024] p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-white">Connect a wallet</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-white cursor-pointer">✕</button>
+    <div className="wallet-chooser-backdrop" role="presentation" onClick={onClose}>
+      <section className="wallet-chooser-panel" role="dialog" aria-modal="true" aria-label="Connect a wallet" onClick={(event) => event.stopPropagation()}>
+        <div className="wallet-chooser-title">
+          <div><span>PLAYER ACCESS</span><h3>Connect a wallet</h3></div>
+          <button type="button" onClick={onClose} aria-label="Close wallet chooser">×</button>
         </div>
-        <div className="space-y-2">
-          <button type="button" onClick={onAsentum} className={optionClass}>
-            <span className="block text-sm font-bold text-white">Asentum Wallet</span>
-            <span className="block text-[11px] text-slate-400">Browser extension or Telegram</span>
-          </button>
-          <button type="button" onClick={onAseVault} disabled={busy} className={optionClass}>
-            <span className="block text-sm font-bold text-white">AseVault</span>
-            <span className="block text-[11px] text-slate-400">Mobile wallet — scan the QR code or open the app</span>
-          </button>
-        </div>
-        {phoneBrowserWithoutVault() && (
-          <p className="mt-3 text-[10px] text-amber-300">On a phone, for the smoothest play open this site from the dApps tab inside the AseVault app.</p>
-        )}
-        <p className="mt-3 text-[10px] text-slate-500">Your keys stay in your wallet. Every transaction needs your approval.</p>
-      </div>
+        <button type="button" className="wallet-chooser-option" onClick={onAsentum}>
+          <strong>Asentum Wallet</strong><small>Browser extension or Telegram</small>
+        </button>
+        <button type="button" className="wallet-chooser-option" onClick={onAseVault} disabled={busy}>
+          <strong>{busy ? 'Connecting to AseVault…' : 'AseVault'}</strong><small>Mobile wallet — scan the QR code or open the app</small>
+        </button>
+        {phoneBrowserWithoutVault() && <p className="wallet-chooser-hint">On a phone, open this site from the dApps tab inside the AseVault app for the smoothest experience.</p>}
+        <p className="wallet-chooser-security">Your keys stay in your wallet. Every transaction requires your approval.</p>
+      </section>
     </div>
   );
 }
