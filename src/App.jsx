@@ -34,7 +34,7 @@ export default function App() {
     let active = true;
     const receiveResult = async (event) => {
       if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return;
-      if (event.data?.type !== 'ASEPLAY_POLY_MILITIA_RESULT') return;
+      if (event.data?.type !== 'POLY_MILITIA_RESULT') return;
       const result = event.data.payload || {};
       if (!Number.isInteger(result.difficulty) || result.difficulty < 0 || result.difficulty > 2) return;
       setDifficulty(result.difficulty);
