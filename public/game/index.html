@@ -76,7 +76,8 @@
       </div>
     </div>
   </div>
-  <div class="text-center mt-6"><button id="deploy" class="big">DEPLOY ▶</button></div>
+  <div class="text-center mt-5 mb-2"><label for="playerName" class="lbl block">YOUR PLAYER NAME</label><input id="playerName" maxlength="18" autocomplete="nickname" placeholder="Enter your name" value="PLAYER" class="w-full max-w-xs rounded-lg border border-cyan-400/40 bg-slate-950/80 px-4 py-3 text-center text-lg font-bold tracking-wider text-white outline-none focus:border-cyan-300"></div>
+  <div class="text-center mt-4"><button id="deploy" class="big">DEPLOY ▶</button></div>
   <div class="text-center mt-3 text-xs tracking-widest text-slate-400/70">FREE-FOR-ALL · YOU vs BOTS · DRAWN ENTIRELY IN POLYGONS</div>
   <div class="text-center mt-2 text-[10px] tracking-[.18em] text-cyan-200/80">GLOBAL HIGH SCORE QUALIFIER · 7 BOTS ONLY · HUMAN KILLS ONLY</div>
 </div></div>
@@ -615,7 +616,7 @@ function loadMap(i){
    GAME STATE + PHYSICS
    ===================================================================== */
 let state='menu';
-const settings={map:0,bots:4,diff:0,limit:20};
+const settings={map:0,bots:4,diff:0,limit:20,playerName:'PLAYER'};
 let fighters=[],player=null,bullets=[],grenades=[],particles=[],explosions=[],floaters=[],pickups=[],feed=[];
 let match={time:0,timeLeft:300,limit:20,over:false};
 let shake=0,hitMarker=0,hitHead=false,dmgFlash=0,gameTime=0,banner=null,promptPickup=null;
@@ -1162,7 +1163,8 @@ function startMatch(){
   SFX.init();
   loadMap(settings.map);
   fighters=[];bullets=[];grenades=[];particles=[];explosions=[];floaters=[];feed=[];pickups=[];
-  player=newFighter('YOU',COLORS[0],true);fighters.push(player);
+  const enteredName=String($('playerName')?.value||'PLAYER').trim().replace(/[^a-zA-Z0-9 _-]/g,'').slice(0,18)||'PLAYER';
+  settings.playerName=enteredName;player=newFighter(enteredName,COLORS[0],true);fighters.push(player);
   const names=BOT_NAMES.slice().sort(()=>Math.random()-.5);
   for(let i=0;i<settings.bots;i++){const b=newFighter(names[i],COLORS[1+i],false);b.respawn=.2+Math.random()*1.2;fighters.push(b);}
   for(const d of World.pickupDefs)addMapPickup(d);
@@ -1182,6 +1184,7 @@ function reportLeaderboardResult(){
       type:'ASEPLAY_POLY_MILITIA_RESULT',
       payload:{
         bots:settings.bots,
+        playerName:settings.playerName,
         difficulty:settings.diff,
         kills:Math.max(0,Math.floor(player&&player.kills||0)),
         deaths:Math.max(0,Math.floor(player&&player.deaths||0)),
