@@ -1,8 +1,12 @@
 # Poly Militia
 
-Standalone home of **POLY MILITIA**, the low-poly jetpack deathmatch game originally featured on ASE-PLAY.
+Standalone home of **POLY MILITIA**, the low-poly jetpack deathmatch game.
 
-This repository is a **clone**. The original game and its leaderboard integration inside `testimonypaul/ASE-PLAY_home_of_gaming_on_asentum` remain in place and are not modified by this project.
+This is an independent public game. Players can enter a display name and play without connecting a wallet, creating an account, or using any blockchain service.
+
+## Creator
+
+Created by [@Paul_cryptz](https://x.com/Paul_cryptz).
 
 ## Local development
 
@@ -25,22 +29,18 @@ Cloudflare Pages settings:
 
 ## Global leaderboard
 
-The Pages Function is `functions/api/poly-militia-leaderboard.js`. It expects a D1 database binding named `DB`. It creates the `poly_militia_scores` table on first request; the SQL migration is also in `migrations/0001_poly_militia_scores.sql`.
+The Pages Function is `functions/api/poly-militia-leaderboard.js`. It expects a D1 database binding named `DB`. It creates the standalone `poly_militia_public_scores` table on first request; the SQL migration is also in `migrations/0001_poly_militia_scores.sql`.
 
-To keep one shared global leaderboard between this standalone website and ASE-PLAY, bind **the same D1 database** to `DB` in both Pages projects. A new, separate D1 database will create a separate leaderboard.
+**Use a dedicated D1 database for this standalone Pages project. Do not bind the ASE-PLAY D1 database.** The standalone leaderboard is intentionally separate from ASE-PLAY and uses player-entered names, not wallet addresses.
 
 ## Game rules for ranking
 
 - Separate Easy, Medium and Hard boards.
 - Exactly 7 bots are required for leaderboard qualification.
 - Only the human player's result is submitted.
-- Best result per wallet and difficulty is retained.
-- Asentum registered primary names are shown where available; otherwise the wallet is shortened.
+- Best result per entered player name and difficulty is retained.
+- Names are 2–18 characters and may contain letters, numbers, spaces, hyphens and underscores.
 
-## Wallets
+## Independence
 
-Asentum Wallet and AseVault connection are supported. The game itself remains playable without a connected wallet; a wallet is needed to submit a ranked score.
-
-## Original ASE-PLAY listing
-
-The existing ASE-PLAY copy remains independently available at `https://ase-play.fun`.
+No wallet connection, wallet SDK, Asentum account, or blockchain transaction is required. The original ASE-PLAY version remains independently available at [ase-play.fun](https://ase-play.fun) and is not modified by this repository.
