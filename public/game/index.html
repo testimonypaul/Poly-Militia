@@ -1181,7 +1181,7 @@ function reportLeaderboardResult(){
   if(window.parent===window)return;
   try{
     window.parent.postMessage({
-      type:'ASEPLAY_POLY_MILITIA_RESULT',
+      type:'POLY_MILITIA_RESULT',
       payload:{
         bots:settings.bots,
         playerName:settings.playerName,
