@@ -20,6 +20,8 @@ export default function App() {
   const asentumWallet = useWallet();
   const vault = useAseVault();
   const registry = useContract(NAME_REGISTRY_CONTRACT);
+  const registryRef = useRef(registry);
+  registryRef.current = registry;
   const vaultActive = Boolean(vault.address);
   const connected = vaultActive || asentumWallet.connected;
   const address = vaultActive ? vault.address : (asentumWallet.address || '');
@@ -45,7 +47,7 @@ export default function App() {
     if (nameCache.current.has(normalizedWallet)) return nameCache.current.get(normalizedWallet);
     try {
       const registryAddress = normalizedWallet.startsWith('ase1') ? ase1ToHex(normalizedWallet) : normalizedWallet;
-      const value = await registry.view('primaryOf', [registryAddress]);
+      const value = await registryRef.current.view('primaryOf', [registryAddress]);
       const name = validPrimaryName(value);
       nameCache.current.set(normalizedWallet, name);
       return name;
@@ -53,7 +55,7 @@ export default function App() {
       nameCache.current.set(normalizedWallet, '');
       return '';
     }
-  }, [registry]);
+  }, []);
 
   const fetchScores = useCallback(async () => {
     setLoadingScores(true);
