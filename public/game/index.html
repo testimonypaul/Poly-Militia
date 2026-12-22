@@ -15,6 +15,13 @@
     background:radial-gradient(ellipse at center,rgba(8,10,24,.55),rgba(8,10,24,.9))}
   .overlay > .inner{margin:auto;width:100%}
   .hidden{display:none !important}
+  #rotatePrompt{display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;padding:28px;text-align:center;background:radial-gradient(ellipse at center,#142b43 0%,#070b16 72%)}
+  #rotatePrompt .rotate-card{max-width:340px;padding:30px 24px;border:1px solid rgba(103,232,249,.42);border-radius:18px;background:rgba(7,15,29,.92);box-shadow:0 0 55px rgba(34,211,238,.16)}
+  #rotatePrompt .rotate-icon{font-size:54px;line-height:1;margin-bottom:20px;display:inline-block;animation:rotatePhone 2s ease-in-out infinite}
+  #rotatePrompt strong{display:block;color:#8beeff;font-family:'Orbitron',sans-serif;font-size:clamp(20px,6vw,27px);line-height:1.25;letter-spacing:.07em}
+  #rotatePrompt p{margin:12px 0 0;color:#b7c7da;font-size:16px;font-weight:700;letter-spacing:.08em}
+  @keyframes rotatePhone{0%,20%{transform:rotate(0)}65%,85%{transform:rotate(90deg)}100%{transform:rotate(90deg)}}
+  @media (orientation:portrait) and (pointer:coarse){#rotatePrompt{display:flex}}
   .orb{font-family:'Orbitron',sans-serif}
   .card{background:linear-gradient(180deg,rgba(24,30,58,.93),rgba(13,17,38,.93));border:1px solid rgba(120,150,255,.22);padding:16px 18px;
     clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
@@ -38,6 +45,13 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="rotatePrompt" role="status" aria-live="polite">
+  <div class="rotate-card">
+    <div class="rotate-icon" aria-hidden="true">📱</div>
+    <strong>PLEASE ROTATE YOUR PHONE</strong>
+    <p>Switch to landscape mode for the full battlefield experience.</p>
+  </div>
+</div>
 
 <!-- MAIN MENU -->
 <div id="menu" class="overlay"><div class="inner max-w-4xl">
@@ -1956,7 +1970,19 @@ function boot(){
   seg('diffPick',DIFFS.map((d,i)=>({label:d.name,value:i})),v=>{settings.diff=v;},settings.diff);
   seg('limitPick',[10,20,30].map(n=>({label:String(n),value:n})),v=>{settings.limit=v;},1);
   $('bots').oninput=e=>{settings.bots=+e.target.value;$('botsVal').textContent=e.target.value;};
-  $('deploy').onclick=()=>{if(state==='menu')startMatch();};
+  $('deploy').onclick=()=>{
+    if(state!=='menu')return;
+    // Ask supported mobile browsers for fullscreen landscape; gracefully ignore unsupported browsers.
+    const root=document.documentElement;
+    if(!document.fullscreenElement&&root.requestFullscreen){
+      root.requestFullscreen().then(()=>{
+        if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});
+      }).catch(()=>{});
+    }else if(screen.orientation?.lock){
+      screen.orientation.lock('landscape').catch(()=>{});
+    }
+    startMatch();
+  };
   $('resumeBtn').onclick=resumeGame;
   $('quitBtn').onclick=showMenu;
   $('againBtn').onclick=startMatch;
