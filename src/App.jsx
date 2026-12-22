@@ -61,6 +61,10 @@ export default function App() {
     try {
       if (!frameRef.current?.requestFullscreen) throw new Error('Fullscreen is not supported by this browser.');
       await frameRef.current.requestFullscreen();
+      // Android browsers that support the Screen Orientation API can lock the arena to landscape.
+      if (window.screen.orientation?.lock) {
+        try { await window.screen.orientation.lock('landscape'); } catch { /* iOS and some browsers do not support orientation locking. */ }
+      }
     } catch (error) { setFullscreenError(error?.message || 'Could not enter fullscreen.'); }
   };
 
