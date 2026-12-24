@@ -148,11 +148,15 @@
           console.warn('[Poly Militia AAA] WebGL context lost; using the original Canvas2D renderer.');
         });
       } catch (error) {
-        this.active = false;
-        this.error = String(error && (error.stack || error.message) || error);
-        this.canvas.style.display = 'none';
-        console.warn('[Poly Militia AAA] Falling back to the original Canvas2D renderer:', error);
+        this.deactivate(error);
       }
+    }
+
+    deactivate(error) {
+      this.active = false;
+      this.error = String(error && (error.stack || error.message) || error);
+      this.canvas.style.display = 'none';
+      console.warn('[Poly Militia AAA] Falling back to the original Canvas2D renderer:', error);
     }
 
     initialize() {
@@ -268,7 +272,11 @@
     resize(sourceWidth, sourceHeight) {
       if (!this.active || !sourceWidth || !sourceHeight) return;
       if (sourceWidth === this.sourceWidth && sourceHeight === this.sourceHeight) return;
-      this.allocateTargets(sourceWidth, sourceHeight);
+      try {
+        this.allocateTargets(sourceWidth, sourceHeight);
+      } catch (error) {
+        this.deactivate(error);
+      }
     }
 
     bindTexture(unit, texture) {
@@ -285,7 +293,8 @@
       if (!sourceWidth || !sourceHeight) return;
 
       if (sourceWidth !== this.sourceWidth || sourceHeight !== this.sourceHeight) {
-        this.allocateTargets(sourceWidth, sourceHeight);
+        this.resize(sourceWidth, sourceHeight);
+        if (!this.active) return;
       }
 
       const started = performance.now();
