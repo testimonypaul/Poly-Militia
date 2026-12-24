@@ -325,7 +325,7 @@
       }
 
       const started = performance.now();
-      if (this.debugErrors) this.frameErrors = [];
+      // Keep debug errors for the full smoke-test session; don't lose a one-frame fault.
       const currentSceneIndex = this.sceneIndex;
       const previousSceneIndex = this.historyValid
         ? this.previousSceneIndex
