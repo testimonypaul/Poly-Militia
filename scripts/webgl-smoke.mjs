@@ -131,7 +131,7 @@ try {
   await delay(2200);
 
   const evaluation = await command('Runtime.evaluate', {
-    expression: "new Promise(resolve => setTimeout(() => { const c=document.getElementById('gamePost'); const g=c&&c.getContext('webgl2'); const r=window.__POLY_MILITIA_AAA__; resolve({postDisplay:c&&c.style.display, rendererActive:!!(r&&r.active), frameCount:r&&r.frameCount, webglVersion:g&&g.getParameter(g.VERSION), width:c&&c.width, height:c&&c.height}); }, 350))",
+    expression: "new Promise(resolve => setTimeout(() => { const c=document.getElementById('gamePost'); const g=c&&c.getContext('webgl2'); const r=window.__POLY_MILITIA_AAA__; resolve({postDisplay:c&&c.style.display, rendererActive:!!(r&&r.active), rendererError:r&&r.error, frameCount:r&&r.frameCount, webglVersion:g&&g.getParameter(g.VERSION), width:c&&c.width, height:c&&c.height}); }, 350))",
     awaitPromise: true,
     returnByValue: true
   });
