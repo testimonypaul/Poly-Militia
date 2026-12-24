@@ -9,7 +9,8 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0b0e1a;font-family:'Rajdhani',system-ui,sans-serif;color:#e8ecf8;
     -webkit-user-select:none;user-select:none;touch-action:auto;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
-  #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1}
+  #gamePost{display:none;position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
   body.playing #game{cursor:none}
   .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:12px 12px 28px;overflow-x:hidden;overflow-y:auto;
     -webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;
@@ -58,6 +59,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<canvas id="gamePost" aria-hidden="true"></canvas>
 <div id="rotatePrompt" role="status" aria-live="polite">
   <div class="rotate-card">
     <div class="rotate-icon" aria-hidden="true">📱</div>
@@ -133,6 +135,8 @@
   </div>
 </div></div>
 
+<script src="./aaa-shaders.js"></script>
+<script src="./aaa-renderer.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -140,6 +144,8 @@
    ===================================================================== */
 const $=id=>document.getElementById(id);
 const canvas=$('game'),ctx=canvas.getContext('2d');
+const aaaRenderer=window.AAARenderer&&$('gamePost')?new window.AAARenderer($('gamePost')):null;
+window.__POLY_MILITIA_AAA__=aaaRenderer;
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -631,6 +637,7 @@ function resize(){
   dpr=Math.min(window.devicePixelRatio||1,2);
   cw=window.innerWidth; ch=window.innerHeight;
   canvas.width=Math.floor(cw*dpr); canvas.height=Math.floor(ch*dpr);
+  if(aaaRenderer)aaaRenderer.resize(canvas.width,canvas.height);
   computeZoom();
 }
 function loadMap(i){
@@ -1565,6 +1572,47 @@ function drawDarkness(c){
   c.drawImage(darkCv,0,0,cw,ch);
 }
 
+function drawContactShadow(c,f){
+  const centerX=f.x+f.w/2,footY=f.y+f.h;
+  let groundY=footY,nearest=Infinity;
+  if(!f.grounded){
+    for(const solid of World.solids){
+      const r=solid.box||solid;
+      if(!r||!Number.isFinite(r.x)||!Number.isFinite(r.y))continue;
+      if(centerX<r.x-5||centerX>r.x+r.w+5)continue;
+      const distance=r.y-footY;
+      if(distance>=-1&&distance<nearest&&distance<520){
+        nearest=distance;groundY=r.y;
+      }
+    }
+    if(!Number.isFinite(nearest))return;
+  }
+  const altitude=Math.max(0,groundY-footY);
+  const spread=clamp(1-altitude/520,.24,1);
+  const rx=(f.w*.78+altitude*.025)*spread;
+  const ry=clamp(4+altitude*.018,4,12);
+  const opacity=clamp(.23-altitude*.00028,.045,.23);
+  const shadow=c.createRadialGradient(centerX,groundY+2,0,centerX,groundY+2,rx);
+  shadow.addColorStop(0,'rgba(2,5,12,'+opacity+')');
+  shadow.addColorStop(.48,'rgba(2,5,12,'+(opacity*.52)+')');
+  shadow.addColorStop(1,'rgba(2,5,12,0)');
+  c.save();
+  c.globalCompositeOperation='multiply';
+  c.fillStyle=shadow;
+  c.beginPath();
+  c.ellipse(centerX,groundY+2,rx,ry,0,0,TAU);
+  c.fill();
+  if(f.grounded){
+    const core=c.createRadialGradient(centerX,footY+1,0,centerX,footY+1,f.w*.34);
+    core.addColorStop(0,'rgba(0,3,8,.22)');
+    core.addColorStop(1,'rgba(0,3,8,0)');
+    c.fillStyle=core;
+    c.beginPath();
+    c.ellipse(centerX,footY+1,f.w*.34,2.6,0,0,TAU);
+    c.fill();
+  }
+  c.restore();
+}
 function drawGunShapes(c,id,bright){
   const g=GUNS[id];
   for(let i=0;i<g.length;i++){
@@ -1934,14 +1982,15 @@ function render(dt){
   }
   for(const p of pickups)if(p.avail)drawPickup(c,p,gameTime);
   for(const g of grenades)drawGrenade(c,g);
-  for(const f of fighters){if(f.alive&&f!==player){drawSoldier(c,f,gameTime);drawTag(c,f);}}
-  if(player&&player.alive)drawSoldier(c,player,gameTime);
+  for(const f of fighters){if(f.alive&&f!==player){drawContactShadow(c,f);drawSoldier(c,f,gameTime);drawTag(c,f);}}
+  if(player&&player.alive){drawContactShadow(c,player);drawSoldier(c,player,gameTime);}
   drawTorchGlow(c);
   drawBullets(c);drawParticles(c);drawExplosions(c);drawFloaters(c);
   c.setTransform(dpr,0,0,dpr,0,0);
   drawAmbient(c);
   drawDarkness(c);
   if(player&&(state==='playing'||state==='paused'||state==='over'))drawHUD(c);
+  if(aaaRenderer&&aaaRenderer.active)try{aaaRenderer.render(canvas,{time:gameTime,dt,active:state==='playing'});}catch(error){aaaRenderer.deactivate(error);}
 }
 
 /* =====================================================================
