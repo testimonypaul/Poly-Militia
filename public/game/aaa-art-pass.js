@@ -255,6 +255,8 @@
     };
   }
 
+  const surfaceCache = new WeakMap();
+
   function drawBattlefield(ctx, world, camera, zoom, time) {
     if (!world || !world.solids) return;
     const theme = world.theme || {};
@@ -263,51 +265,51 @@
     const vw = (view ? view.cw : ctx.canvas.width) / Math.max(0.001, zoom);
     const vh = (view ? view.ch : ctx.canvas.height) / Math.max(0.001, zoom);
     const left = camera.x, top = camera.y;
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.globalCompositeOperation = 'screen';
 
-    for (const solid of world.solids) {
-      // The game stores its rendered terrain as one atlas canvas and keeps
-      // the smaller rectangles as collision-only surface segments. Those
-      // segments are exactly what we need for visible platform bevels.
-      if (!solid || !solid.skip) continue;
-      const r = solid.box || solid;
-      if (!r || r.w < 28 || r.w > world.W * 0.72 || r.h > 500) continue;
+    // Collision rectangles are static for the lifetime of a map. Cache only
+    // their surface geometry, then draw lightweight bevel strokes each frame.
+    let segments = surfaceCache.get(world);
+    if (!segments) {
+      segments = world.solids
+        .filter(s => s && s.skip && s.w >= 28 && s.w <= world.W * 0.72 && s.h <= 500)
+        .map(s => ({ x: s.x, y: s.y, w: s.w, h: s.h }));
+      surfaceCache.set(world, segments);
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const r of segments) {
       if (r.x > left + vw + 24 || r.x + r.w < left - 24 ||
           r.y > top + vh + 24 || r.y + r.h < top - 24) continue;
 
-      const pulse = 0.82 + Math.sin(time * 1.8 + r.x * 0.009) * 0.1;
-      const edge = ctx.createLinearGradient(r.x, r.y, r.x, r.y + 12);
-      edge.addColorStop(0, rgba(rgb, 0.44 * pulse));
-      edge.addColorStop(1, rgba(rgb, 0));
-      ctx.fillStyle = edge;
-      ctx.fillRect(r.x + 2, r.y - 1.5, Math.max(0, r.w - 4), 8);
+      const pulse = 0.84 + Math.sin(time * 1.8 + r.x * 0.009) * 0.08;
+      // Thin emissive top bevel and a darker recessed seam make the platform
+      // edge visibly catch light without allocating per-frame gradients.
+      ctx.globalAlpha = 0.7 * pulse;
+      ctx.fillStyle = rgba(rgb, 0.34);
+      ctx.fillRect(r.x + 2, r.y - 1, Math.max(0, r.w - 4), 2.2);
+      ctx.fillStyle = 'rgba(248,252,255,.30)';
+      ctx.fillRect(r.x + 4, r.y + 1, Math.max(0, r.w - 8), 0.9);
+      ctx.globalAlpha = 0.48;
+      ctx.fillStyle = 'rgba(2,7,15,.64)';
+      ctx.fillRect(r.x + 3, r.y + 5, Math.max(0, r.w - 6), 1.4);
 
-      ctx.globalAlpha = 0.78;
-      ctx.strokeStyle = 'rgba(245,250,255,.36)';
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(r.x + 3, r.y + 0.5);
-      ctx.lineTo(r.x + r.w - 3, r.y + 0.5);
-      ctx.stroke();
-
-      // Recessed front-face seam and corner armour plates.
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = 'rgba(3,9,18,.9)';
+      // Small corner chamfers and surface panel seams.
+      ctx.globalAlpha = 0.62;
+      ctx.strokeStyle = rgba(rgb, 0.50);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(r.x + 5, r.y + 7);
-      ctx.lineTo(r.x + r.w - 5, r.y + 7);
+      ctx.moveTo(r.x + 5, r.y + 2); ctx.lineTo(r.x + 17, r.y + 2);
+      ctx.moveTo(r.x + r.w - 17, r.y + 2); ctx.lineTo(r.x + r.w - 5, r.y + 2);
       ctx.stroke();
-      ctx.strokeStyle = rgba(rgb, 0.62);
-      ctx.beginPath();
-      ctx.moveTo(r.x + 6, r.y + 2);
-      ctx.lineTo(r.x + 20, r.y + 2);
-      ctx.moveTo(r.x + r.w - 20, r.y + 2);
-      ctx.lineTo(r.x + r.w - 6, r.y + 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
+      if (r.w > 220) {
+        const seamX = r.x + r.w * 0.5;
+        ctx.strokeStyle = 'rgba(4,10,18,.38)';
+        ctx.beginPath();
+        ctx.moveTo(seamX, r.y + 8);
+        ctx.lineTo(seamX, r.y + Math.min(r.h - 4, 24));
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -315,16 +317,18 @@
   function drawDynamicLights(ctx, bullets, explosions, grenades, time) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    let count = 0;
+    let index = 0;
     for (const bullet of bullets || []) {
-      if (count++ > 48) break;
+      const current = index++;
       const rocket = !!(bullet.d && bullet.d.rocket);
-      glow(ctx, bullet.x, bullet.y, rocket ? 76 : 20,
-        rocket ? '255,115,48' : '255,205,125', rocket ? 0.32 : 0.22);
+      if (!rocket && current % 4 !== 0) continue;
+      if (current > 48) break;
+      glow(ctx, bullet.x, bullet.y, rocket ? 72 : 15,
+        rocket ? '255,115,48' : '255,205,125', rocket ? 0.32 : 0.13);
       if (rocket) {
         const angle = Math.atan2(bullet.vy, bullet.vx);
-        ctx.strokeStyle = 'rgba(255,154,76,.26)';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(255,154,76,.22)';
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(bullet.x - Math.cos(angle) * 34, bullet.y - Math.sin(angle) * 34);
         ctx.lineTo(bullet.x, bullet.y);
@@ -332,12 +336,13 @@
       }
     }
     for (const grenade of grenades || []) {
+      if (grenade.t > 0.8) continue;
       const pulse = 0.7 + Math.sin(time * 18 + grenade.t * 5) * 0.3;
-      glow(ctx, grenade.x + 4, grenade.y + 4, 24, '255,88,62', 0.18 * pulse);
+      glow(ctx, grenade.x + 4, grenade.y + 4, 22, '255,88,62', 0.15 * pulse);
     }
     for (const e of explosions || []) {
       const life = clamp(1 - e.t / e.dur, 0, 1);
-      glow(ctx, e.x, e.y, e.r * (0.9 + life * 0.8), '255,115,42', 0.25 * life);
+      if (life > 0.08) glow(ctx, e.x, e.y, e.r * (0.9 + life * 0.8), '255,115,42', 0.20 * life);
     }
     ctx.restore();
   }
