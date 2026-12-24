@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 
@@ -127,34 +127,81 @@ try {
 
   await command('Runtime.enable');
   await command('Page.enable');
+  // Exercise the adaptive downsample path used by high-DPI desktop and mobile displays.
+  await command('Emulation.setDeviceMetricsOverride', {
+    width: 1280, height: 720, deviceScaleFactor: 2, mobile: false
+  });
   await command('Page.navigate', { url: 'http://127.0.0.1:' + port + '/game/index.html' });
   await delay(2200);
 
-  const mapPass = await command('Runtime.evaluate', {
-    expression: "(async () => { const picker=document.getElementById('mapPick'); const count=picker?picker.children.length:0; const names=[]; for(let i=0;i<count;i++){const button=picker.children[i]; names.push((button.textContent||'').trim()); button.click(); await new Promise(resolve=>setTimeout(resolve,180));} await new Promise(resolve=>setTimeout(resolve,350)); return {count,names}; })()",
-    awaitPromise: true,
+  const mapCountResult = await command('Runtime.evaluate', {
+    expression: "document.getElementById('mapPick') ? document.getElementById('mapPick').children.length : 0",
     returnByValue: true
   });
-  const mapCoverage = mapPass.result?.value || { count: 0, names: [] };
-  const mapCount = Number(mapCoverage.count || 0);
+  const mapCount = Number(mapCountResult.result?.value || 0);
+  const expectedMapNames = [
+    'SKYLINE RIDGE', 'CRIMSON CANYON', 'BONE CATACOMBS',
+    'SUNKEN CRYPT', 'NEON CITY', 'FROZEN PEAKS', 'MOLTEN FORGE'
+  ];
+  if (mapCount !== expectedMapNames.length) {
+    throw new Error('Expected seven maps, found ' + mapCount + '.');
+  }
+  await mkdir('artifacts/render-smoke', { recursive: true });
+  const mapCoverage = [];
+
+  // Start a real short seven-bot match on every map, verify the compositor
+  // stays active at DPR 2, and capture the live game view rather than its menu.
+  for (let index = 0; index < mapCount; index++) {
+    const matchResult = await command('Runtime.evaluate', {
+      expression: "(async () => { const button=document.getElementById('mapPick').children[" + index + "]; if(!button)throw new Error('Map picker option missing.'); button.click(); settings.bots=7; settings.playerName='CI_RENDER'; document.getElementById('playerName').value='CI_RENDER'; startMatch(); await new Promise(resolve=>setTimeout(resolve,550)); const renderer=window.__POLY_MILITIA_AAA__; return {map:World.name,state,fighterCount:fighters.length,bots:settings.bots,rendererActive:!!(renderer&&renderer.active),rendererFrames:renderer&&renderer.frameCount}; })()",
+      awaitPromise: true,
+      returnByValue: true
+    });
+    if (matchResult.exceptionDetails) {
+      throw new Error('Could not start map ' + expectedMapNames[index] + ': ' + matchResult.exceptionDetails.text);
+    }
+    const sample = matchResult.result?.value || null;
+    console.log('MAP RENDER CHECK', JSON.stringify(sample));
+    if (!sample || sample.map !== expectedMapNames[index] || sample.state !== 'playing' ||
+        sample.fighterCount !== 8 || sample.bots !== 7 || sample.rendererActive !== true) {
+      throw new Error('Live rendering failed on ' + expectedMapNames[index] + ': ' + JSON.stringify(sample));
+    }
+    mapCoverage.push(sample);
+
+    const screenshot = await command('Page.captureScreenshot', {
+      format: 'png',
+      fromSurface: true,
+      captureBeyondViewport: false
+    });
+    await writeFile(
+      'artifacts/render-smoke/map-' + String(index + 1).padStart(2, '0') + '.png',
+      Buffer.from(screenshot.data, 'base64')
+    );
+
+    await command('Runtime.evaluate', {
+      expression: 'showMenu(); true;',
+      returnByValue: true
+    });
+    await delay(100);
+  }
 
   const evaluation = await command('Runtime.evaluate', {
-    expression: "new Promise(resolve => setTimeout(() => { const c=document.getElementById('gamePost'); const g=c&&c.getContext('webgl2'); const r=window.__POLY_MILITIA_AAA__; resolve({postDisplay:c&&c.style.display, rendererActive:!!(r&&r.active), rendererError:r&&r.error, frameCount:r&&r.frameCount, webglVersion:g&&g.getParameter(g.VERSION), width:c&&c.width, height:c&&c.height}); }, 350))",
-    awaitPromise: true,
+    expression: "({postDisplay:document.getElementById('gamePost').style.display,rendererActive:!!(window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.active),rendererError:window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.error,frameCount:window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.frameCount,webglVersion:document.getElementById('gamePost').getContext('webgl2').getParameter(document.getElementById('gamePost').getContext('webgl2').VERSION),devicePixelRatio,sourceWidth:document.getElementById('game').width,sourceHeight:document.getElementById('game').height,outputWidth:document.getElementById('gamePost').width,outputHeight:document.getElementById('gamePost').height})",
     returnByValue: true
   });
-
   const diagnostics = evaluation.result?.value || null;
   console.log(JSON.stringify({ diagnostics, runtimeExceptions, mapCoverage }, null, 2));
 
-  if (mapCount !== 7) {
-    throw new Error('Expected seven maps, found ' + mapCount + '.');
-  }
   if (!diagnostics || diagnostics.rendererActive !== true ||
       diagnostics.postDisplay !== 'block' ||
       !String(diagnostics.webglVersion || '').includes('WebGL 2') ||
+      diagnostics.devicePixelRatio !== 2 ||
+      !(diagnostics.outputWidth < diagnostics.sourceWidth) ||
       Number(diagnostics.frameCount || 0) < 3) {
-    throw new Error('WebGL2 renderer did not stay active across all seven maps.');
+    throw new Error('WebGL2 renderer or adaptive DPR-2 downsampling failed.');
+  }
+  if (runtimeExceptions.length) {
+    throw new Error('JavaScript runtime exceptions: ' + runtimeExceptions.join(' | '));
   }
   if (runtimeExceptions.length) {
     throw new Error('JavaScript runtime exceptions: ' + runtimeExceptions.join(' | '));
