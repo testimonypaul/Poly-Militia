@@ -2059,11 +2059,13 @@ function boot(){
   requestAnimationFrame(frame);
 }
 
+window.__POLY_MILITIA_ART_PASS_ACTIVE__=false;
 if(window.PolyMilitiaArtPass){
   drawSoldier=window.PolyMilitiaArtPass.wrapSoldier(drawSoldier);
   drawGunShapes=window.PolyMilitiaArtPass.wrapGunShapes(drawGunShapes);
   drawBackground=window.PolyMilitiaArtPass.wrapBackground(drawBackground);
   drawExplosions=window.PolyMilitiaArtPass.wrapExplosions(drawExplosions);
+  window.__POLY_MILITIA_ART_PASS_ACTIVE__=true;
 }
 
 boot();
