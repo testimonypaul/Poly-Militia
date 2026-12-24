@@ -145,6 +145,7 @@
 const $=id=>document.getElementById(id);
 const canvas=$('game'),ctx=canvas.getContext('2d');
 const aaaRenderer=window.AAARenderer&&$('gamePost')?new window.AAARenderer($('gamePost')):null;
+window.__POLY_MILITIA_AAA__=aaaRenderer;
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
 const lerp=(a,b,t)=>a+(b-a)*t;
