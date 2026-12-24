@@ -44,3 +44,7 @@ The Pages Function is `functions/api/poly-militia-leaderboard.js`. It expects a 
 ## Independence
 
 No wallet connection, wallet SDK, Asentum account, or blockchain transaction is required. The original ASE-PLAY version remains independently available at [ase-play.fun](https://ase-play.fun) and is not modified by this repository.
+
+## Rendering pipeline
+
+The standalone game keeps its original Canvas2D simulation and uses an optional WebGL2 compositor for the final image. The compositor builds per-frame screen-space normal/roughness/metalness maps, samples a procedural equirectangular HDR environment, and applies restrained environment lighting, screen-space reflection and contact-occlusion approximations, atmospheric depth, bloom, ACES tone mapping, optical-flow motion blur and temporal accumulation. The original Canvas2D frame remains the fallback when WebGL2 is unavailable. Because the source game is 2D, these are screen-space approximations rather than true mesh-based PBR, ray-traced reflections or geometry-backed shadows.
