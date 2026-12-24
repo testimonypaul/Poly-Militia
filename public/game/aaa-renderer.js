@@ -149,6 +149,7 @@
         });
       } catch (error) {
         this.active = false;
+        this.error = String(error && (error.stack || error.message) || error);
         this.canvas.style.display = 'none';
         console.warn('[Poly Militia AAA] Falling back to the original Canvas2D renderer:', error);
       }
@@ -201,12 +202,10 @@
         gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D,
         this.materialTexture, 0
       );
-      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (status !== gl.FRAMEBUFFER_COMPLETE) {
-        throw new Error('WebGL material buffer is incomplete: ' + status);
-      }
+      // Texture storage is allocated by resize() after the constructor has
+      // measured the source canvas. Check completeness after that allocation.
 
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.BLEND);
@@ -254,7 +253,11 @@
         gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D,
         this.materialTexture, 0
       );
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (status !== gl.FRAMEBUFFER_COMPLETE) {
+        throw new Error('WebGL material buffer is incomplete after allocation: ' + status);
+      }
       gl.viewport(0, 0, this.width, this.height);
       this.historyValid = false;
       this.historyIndex = 0;
