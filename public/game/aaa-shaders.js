@@ -251,7 +251,7 @@ void main() {
 
   // Cinematic exposure, ACES filmic shoulder and subtle lens vignette.
   color = acesToneMap(color * uExposure);
-  float vignette = smoothstep(0.95, 0.18, length((vUv - 0.5) * vec2(0.9, 1.05)));
+  float vignette = 1.0 - smoothstep(0.18, 0.95, length((vUv - 0.5) * vec2(0.9, 1.05)));
   color *= mix(0.92, 1.0, vignette);
   color = toSRGB(color);
 
