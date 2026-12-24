@@ -227,27 +227,30 @@
       const world = window.__POLY_MILITIA_WORLD__ && window.__POLY_MILITIA_WORLD__();
       if (!world) return;
       const theme = world.theme || {};
+      const view = window.__POLY_MILITIA_VIEW__ && window.__POLY_MILITIA_VIEW__();
+      const width = view ? view.cw : ctx.canvas.width;
+      const height = view ? view.ch : ctx.canvas.height;
       ctx.save();
       // Low-opacity aerial haze separates the far background from the action.
-      const haze = ctx.createLinearGradient(0, ctx.canvas.height * 0.34, 0, ctx.canvas.height);
+      const haze = ctx.createLinearGradient(0, height * 0.34, 0, height);
       const rgb = theme.torchRGB || theme.sunGlow || '90,160,210';
       haze.addColorStop(0, 'rgba(' + rgb + ',0)');
       haze.addColorStop(0.68, 'rgba(' + rgb + ',0.025)');
       haze.addColorStop(1, 'rgba(' + rgb + ',0.075)');
       ctx.fillStyle = haze;
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.fillRect(0, 0, width, height);
 
       // Cinematic lens falloff, kept subtle so HUD and map detail stay legible.
       const vignette = ctx.createRadialGradient(
-        ctx.canvas.width * 0.5, ctx.canvas.height * 0.48,
-        Math.min(ctx.canvas.width, ctx.canvas.height) * 0.22,
-        ctx.canvas.width * 0.5, ctx.canvas.height * 0.48,
-        Math.max(ctx.canvas.width, ctx.canvas.height) * 0.72
+        width * 0.5, height * 0.48,
+        Math.min(width, height) * 0.22,
+        width * 0.5, height * 0.48,
+        Math.max(width, height) * 0.72
       );
       vignette.addColorStop(0, 'rgba(0,5,14,0)');
       vignette.addColorStop(1, 'rgba(0,5,14,0.22)');
       ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.fillRect(0, 0, width, height);
       ctx.restore();
     };
   }
@@ -256,8 +259,9 @@
     if (!world || !world.solids) return;
     const theme = world.theme || {};
     const rgb = theme.torchRGB || theme.sunGlow || '115,205,235';
-    const vw = ctx.canvas.width / Math.max(0.001, zoom);
-    const vh = ctx.canvas.height / Math.max(0.001, zoom);
+    const view = window.__POLY_MILITIA_VIEW__ && window.__POLY_MILITIA_VIEW__();
+    const vw = (view ? view.cw : ctx.canvas.width) / Math.max(0.001, zoom);
+    const vh = (view ? view.ch : ctx.canvas.height) / Math.max(0.001, zoom);
     const left = camera.x, top = camera.y;
     ctx.save();
     ctx.lineJoin = 'round';
