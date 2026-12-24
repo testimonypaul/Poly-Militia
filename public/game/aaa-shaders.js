@@ -280,9 +280,20 @@ void main() {
 }
 `;
 
+  const presentFragment = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uFrame;
+out vec4 outColor;
+void main() {
+  outColor = texture(uFrame, vUv);
+}
+`;
+
   window.AAAShaders = Object.freeze({
     fullscreenVertex,
     materialFragment,
-    postFragment
+    postFragment,
+    presentFragment
   });
 })();
