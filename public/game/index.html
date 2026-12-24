@@ -656,6 +656,7 @@ let fighters=[],player=null,bullets=[],grenades=[],particles=[],explosions=[],fl
 let match={time:0,timeLeft:300,limit:20,over:false};
 window.__POLY_MILITIA_WORLD__=()=>World;
 window.__POLY_MILITIA_EFFECT_STATE__=()=>({explosions});
+window.__POLY_MILITIA_VIEW__=()=>({cw,ch,dpr});
 let shake=0,hitMarker=0,hitHead=false,dmgFlash=0,gameTime=0,banner=null,promptPickup=null;
 
 const GRAV=1500,RUN=250,AIRSPD=285,JET_ACC=2900,JET_MAX=440,JET_DRAIN=30,NADE_G=1000,EPS=.01;
