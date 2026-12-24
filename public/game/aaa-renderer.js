@@ -186,9 +186,13 @@
 
       this.materialProgram = createProgram(gl, SHADERS.fullscreenVertex, SHADERS.materialFragment);
       this.postProgram = createProgram(gl, SHADERS.fullscreenVertex, SHADERS.postFragment);
+      this.presentProgram = createProgram(gl, SHADERS.fullscreenVertex, SHADERS.presentFragment);
       this.materialUniforms = {
         scene: uniform(gl, this.materialProgram, 'uScene'),
         texel: uniform(gl, this.materialProgram, 'uTexel')
+      };
+      this.presentUniforms = {
+        frame: uniform(gl, this.presentProgram, 'uFrame')
       };
       this.postUniforms = {
         scene: uniform(gl, this.postProgram, 'uScene'),
@@ -206,6 +210,7 @@
       this.materialTexture = gl.createTexture();
       this.sceneTextures = [gl.createTexture(), gl.createTexture()];
       this.historyTextures = [gl.createTexture(), gl.createTexture()];
+      this.historyFramebuffers = [gl.createFramebuffer(), gl.createFramebuffer()];
       this.environmentTexture = gl.createTexture();
       this.materialFramebuffer = gl.createFramebuffer();
 
@@ -283,12 +288,27 @@
         gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D,
         this.materialTexture, 0
       );
-      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (status !== gl.FRAMEBUFFER_COMPLETE) {
-        throw new Error('WebGL material buffer is incomplete after allocation: ' + status);
+      const materialStatus = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      if (materialStatus !== gl.FRAMEBUFFER_COMPLETE) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        throw new Error('WebGL material buffer is incomplete after allocation: ' + materialStatus);
       }
       this.captureErrors('material framebuffer setup', this.initErrors);
+
+      this.historyFramebuffers.forEach((framebuffer, index) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(
+          gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D,
+          this.historyTextures[index], 0
+        );
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        if (status !== gl.FRAMEBUFFER_COMPLETE) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          throw new Error('WebGL history framebuffer ' + index + ' is incomplete: ' + status);
+        }
+      });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.captureErrors('temporal history framebuffer setup', this.initErrors);
       gl.viewport(0, 0, this.width, this.height);
       this.historyValid = false;
       this.historyIndex = 0;
@@ -361,7 +381,8 @@
 
       // Pass 2: environment lighting, screen-space reflections/AO, bloom,
       // motion blur, temporal accumulation and the filmic output transform.
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // Render directly into the alternate history target, then present it.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.historyFramebuffers[nextHistoryIndex]);
       gl.viewport(0, 0, this.width, this.height);
       gl.useProgram(this.postProgram);
 
@@ -385,15 +406,15 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.captureErrors('final postprocess pass');
 
-      // Preserve the resolved frame for temporal reprojection next tick.
-      // Unbind the active sampler program and write the history target on an
-      // unused texture unit to avoid a WebGL read/write feedback conflict.
-      gl.useProgram(null);
-      this.bindTexture(5, this.historyTextures[nextHistoryIndex]);
-      gl.copyTexSubImage2D(
-        gl.TEXTURE_2D, 0, 0, 0, 0, 0, this.width, this.height
-      );
-      this.captureErrors('temporal history copy');
+      // Present the resolved history target into the visible canvas. The
+      // previous history texture remains untouched for the next TAA sample.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.width, this.height);
+      gl.useProgram(this.presentProgram);
+      this.bindTexture(0, this.historyTextures[nextHistoryIndex]);
+      gl.uniform1i(this.presentUniforms.frame, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.captureErrors('final present pass');
 
       this.historyIndex = nextHistoryIndex;
       this.previousSceneIndex = currentSceneIndex;
