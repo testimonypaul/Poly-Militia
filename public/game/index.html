@@ -1990,7 +1990,7 @@ function render(dt){
   drawAmbient(c);
   drawDarkness(c);
   if(player&&(state==='playing'||state==='paused'||state==='over'))drawHUD(c);
-  if(aaaRenderer)aaaRenderer.render(canvas,{time:gameTime,dt,active:state==='playing'});
+  if(aaaRenderer&&aaaRenderer.active)try{aaaRenderer.render(canvas,{time:gameTime,dt,active:state==='playing'});}catch(error){aaaRenderer.deactivate(error);}
 }
 
 /* =====================================================================
