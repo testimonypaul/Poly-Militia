@@ -16,3 +16,11 @@ jobs:
       - run: npm run build
       - name: Run WebGL2 renderer smoke test
         run: node scripts/webgl-smoke.mjs
+      - name: Upload seven-map gameplay captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poly-militia-aaa-seven-maps
+          path: artifacts/render-smoke/*.png
+          if-no-files-found: ignore
+          retention-days: 7
