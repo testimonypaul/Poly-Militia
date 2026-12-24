@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFile, access } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 
@@ -130,20 +130,49 @@ try {
   await command('Page.navigate', { url: 'http://127.0.0.1:' + port + '/game/index.html' });
   await delay(2200);
 
+  const mapCountResult = await command('Runtime.evaluate', {
+    expression: "document.getElementById('mapPick') ? document.getElementById('mapPick').children.length : 0",
+    returnByValue: true
+  });
+  const mapCount = Number(mapCountResult.result?.value || 0);
+  await mkdir('artifacts/render-smoke', { recursive: true });
+
+  // Visit every existing map from the game's own map picker and capture the
+  // fully composited frame so the same shader stack is exercised across themes.
+  for (let index = 0; index < mapCount; index++) {
+    await command('Runtime.evaluate', {
+      expression: "document.getElementById('mapPick').children[" + index + "].click(); true;",
+      returnByValue: true
+    });
+    await delay(450);
+    const screenshot = await command('Page.captureScreenshot', {
+      format: 'png',
+      fromSurface: true,
+      captureBeyondViewport: false
+    });
+    await writeFile(
+      'artifacts/render-smoke/map-' + String(index + 1).padStart(2, '0') + '.png',
+      Buffer.from(screenshot.data, 'base64')
+    );
+  }
+
   const evaluation = await command('Runtime.evaluate', {
-    expression: "new Promise(resolve => setTimeout(() => { const c=document.getElementById('gamePost'); const g=c&&c.getContext('webgl2'); const r=window.__POLY_MILITIA_AAA__; resolve({postDisplay:c&&c.style.display, rendererActive:!!(r&&r.active), rendererError:r&&r.error, frameCount:r&&r.frameCount, webglVersion:g&&g.getParameter(g.VERSION), width:c&&c.width, height:c&&c.height}); }, 350))",
+    expression: "new Promise(resolve => setTimeout(() => { const c=document.getElementById('gamePost'); const g=c&&c.getContext('webgl2'); const r=window.__POLY_MILITIA_AAA__; resolve({postDisplay:c&&c.style.display, rendererActive:!!(r&&r.active), rendererError:r&&r.error, frameCount:r&&r.frameCount, webglVersion:g&&g.getParameter(g.VERSION), width:c&&c.width, height:c&&c.height, mapCount:document.getElementById('mapPick')&&document.getElementById('mapPick').children.length}); }, 350))",
     awaitPromise: true,
     returnByValue: true
   });
 
   const diagnostics = evaluation.result?.value || null;
-  console.log(JSON.stringify({ diagnostics, runtimeExceptions }, null, 2));
+  console.log(JSON.stringify({ diagnostics, runtimeExceptions, screenshotMaps: mapCount }, null, 2));
 
+  if (mapCount !== 7) {
+    throw new Error('Expected seven maps, found ' + mapCount + '.');
+  }
   if (!diagnostics || diagnostics.rendererActive !== true ||
       diagnostics.postDisplay !== 'block' ||
       !String(diagnostics.webglVersion || '').includes('WebGL 2') ||
       Number(diagnostics.frameCount || 0) < 3) {
-    throw new Error('WebGL2 renderer did not initialize and render at least three frames.');
+    throw new Error('WebGL2 renderer did not stay active across all seven maps.');
   }
   if (runtimeExceptions.length) {
     throw new Error('JavaScript runtime exceptions: ' + runtimeExceptions.join(' | '));
