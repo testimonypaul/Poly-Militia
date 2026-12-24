@@ -76,6 +76,7 @@ const browser = spawn(chrome, [
   '--use-gl=angle',
   '--use-angle=swiftshader',
   '--enable-unsafe-swiftshader',
+  '--remote-allow-origins=*',
   '--remote-debugging-address=127.0.0.1',
   '--remote-debugging-port=9222',
   '--user-data-dir=' + profile,
