@@ -129,8 +129,11 @@ vec3 bloomAt(vec2 uv) {
   return sum * 0.055;
 }
 
-vec2 estimateVelocity(vec3 currentColor) {
-  if (uHistoryValid < 0.5) return vec2(0.0);
+vec2 estimateVelocity(vec3 currentColor, out float residualDifference) {
+  if (uHistoryValid < 0.5) {
+    residualDifference = 1.0;
+    return vec2(0.0);
+  }
 
   float centerDifference = distance(
     currentColor, texture(uPreviousScene, vUv).rgb
@@ -155,6 +158,10 @@ vec2 estimateVelocity(vec3 currentColor) {
       }
     }
   }
+
+  // Preserve the match residual so a camera/map cut cannot blend a stale
+  // frame back into a completely different scene.
+  residualDifference = bestDifference;
 
   // Reject ambiguous flow in flat sky/UI regions.
   return bestDifference < centerDifference - 0.025 ? -bestOffset : vec2(0.0);
@@ -228,7 +235,8 @@ void main() {
 
   // Velocity-based blur and temporal reprojection share the same optical-flow
   // estimate. Static pixels resolve to zero velocity to avoid sky ghosting.
-  vec2 velocity = estimateVelocity(source.rgb);
+  float flowResidual = 0.0;
+  vec2 velocity = estimateVelocity(source.rgb, flowResidual);
   float motionPixels = length(velocity / max(uTexel, vec2(0.000001)));
   float blurAmount = clamp(motionPixels * 0.075, 0.0, 0.38) *
                      clamp(uDelta * 60.0, 0.35, 1.5);
@@ -261,7 +269,8 @@ void main() {
     vec3 history = texture(uHistory, historyUV).rgb;
     vec3 historyClamped = clamp(history, color - 0.12, color + 0.12);
     float stability = 1.0 - smoothstep(0.0, 0.025, length(velocity / max(uTexel, vec2(0.000001))));
-    float historyWeight = 0.78 * stability;
+    float historyWeight = 0.78 * stability *
+                          (1.0 - smoothstep(0.08, 0.22, flowResidual));
     color = mix(color, historyClamped, historyWeight);
   }
 
