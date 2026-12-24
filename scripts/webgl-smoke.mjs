@@ -127,6 +127,9 @@ try {
 
   await command('Runtime.enable');
   await command('Page.enable');
+  await command('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'window.__POLY_MILITIA_AAA_DEBUG__ = true;'
+  });
   // Exercise the adaptive downsample path used by high-DPI desktop and mobile displays.
   await command('Emulation.setDeviceMetricsOverride', {
     width: 1280, height: 720, deviceScaleFactor: 2, mobile: false
@@ -153,7 +156,7 @@ try {
   // stays active at DPR 2, and capture the live game view rather than its menu.
   for (let index = 0; index < mapCount; index++) {
     const matchResult = await command('Runtime.evaluate', {
-      expression: "(async () => { const button=document.getElementById('mapPick').children[" + index + "]; if(!button)throw new Error('Map picker option missing.'); button.click(); settings.bots=7; settings.playerName='CI_RENDER'; document.getElementById('playerName').value='CI_RENDER'; startMatch(); await new Promise(resolve=>setTimeout(resolve,550)); const renderer=window.__POLY_MILITIA_AAA__; const gl=renderer&&renderer.gl; const glErrors=[]; if(gl){let error=gl.getError(); while(error!==gl.NO_ERROR&&glErrors.length<8){glErrors.push(error);error=gl.getError();}} return {map:World.name,state,fighterCount:fighters.length,bots:settings.bots,rendererActive:!!(renderer&&renderer.active),rendererFrames:renderer&&renderer.frameCount,glErrors}; })()",
+      expression: "(async () => { const button=document.getElementById('mapPick').children[" + index + "]; if(!button)throw new Error('Map picker option missing.'); button.click(); settings.bots=7; settings.playerName='CI_RENDER'; document.getElementById('playerName').value='CI_RENDER'; startMatch(); await new Promise(resolve=>setTimeout(resolve,550)); const renderer=window.__POLY_MILITIA_AAA__; return {map:World.name,state,fighterCount:fighters.length,bots:settings.bots,rendererActive:!!(renderer&&renderer.active),rendererFrames:renderer&&renderer.frameCount,initErrors:renderer&&renderer.initErrors,frameErrors:renderer&&renderer.frameErrors}; })()",
       awaitPromise: true,
       returnByValue: true
     });
@@ -164,7 +167,8 @@ try {
     console.log('MAP RENDER CHECK', JSON.stringify(sample));
     if (!sample || sample.map !== expectedMapNames[index] || sample.state !== 'playing' ||
         sample.fighterCount !== 8 || sample.bots !== 7 || sample.rendererActive !== true ||
-        !Array.isArray(sample.glErrors) || sample.glErrors.length !== 0) {
+        !Array.isArray(sample.initErrors) || sample.initErrors.length !== 0 ||
+        !Array.isArray(sample.frameErrors) || sample.frameErrors.length !== 0) {
       throw new Error('Live rendering failed on ' + expectedMapNames[index] + ': ' + JSON.stringify(sample));
     }
     mapCoverage.push(sample);
