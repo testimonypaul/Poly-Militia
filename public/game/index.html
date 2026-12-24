@@ -137,6 +137,7 @@
 
 <script src="./aaa-shaders.js"></script>
 <script src="./aaa-renderer.js"></script>
+<script src="./aaa-art-pass.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -653,6 +654,9 @@ let state='menu';
 const settings={map:0,bots:4,diff:0,limit:20,playerName:'PLAYER'};
 let fighters=[],player=null,bullets=[],grenades=[],particles=[],explosions=[],floaters=[],pickups=[],feed=[];
 let match={time:0,timeLeft:300,limit:20,over:false};
+window.__POLY_MILITIA_WORLD__=()=>World;
+window.__POLY_MILITIA_EFFECT_STATE__=()=>({explosions});
+window.__POLY_MILITIA_VIEW__=()=>({cw,ch,dpr});
 let shake=0,hitMarker=0,hitHead=false,dmgFlash=0,gameTime=0,banner=null,promptPickup=null;
 
 const GRAV=1500,RUN=250,AIRSPD=285,JET_ACC=2900,JET_MAX=440,JET_DRAIN=30,NADE_G=1000,EPS=.01;
@@ -1980,11 +1984,13 @@ function render(dt){
     if(r.x>cam.x+vw+20||r.x+r.w<cam.x-20||r.y>cam.y+vh+20||r.y+r.h<cam.y-20)continue;
     c.drawImage(s.cv,r.x-12,r.y-12);
   }
+  if(window.PolyMilitiaArtPass)window.PolyMilitiaArtPass.drawBattlefield(c,World,cam,zoom,gameTime);
   for(const p of pickups)if(p.avail)drawPickup(c,p,gameTime);
   for(const g of grenades)drawGrenade(c,g);
   for(const f of fighters){if(f.alive&&f!==player){drawContactShadow(c,f);drawSoldier(c,f,gameTime);drawTag(c,f);}}
   if(player&&player.alive){drawContactShadow(c,player);drawSoldier(c,player,gameTime);}
   drawTorchGlow(c);
+  if(window.PolyMilitiaArtPass)window.PolyMilitiaArtPass.drawDynamicLights(c,bullets,explosions,grenades,gameTime);
   drawBullets(c);drawParticles(c);drawExplosions(c);drawFloaters(c);
   c.setTransform(dpr,0,0,dpr,0,0);
   drawAmbient(c);
@@ -2052,6 +2058,16 @@ function boot(){
   window.addEventListener('resize',resize);
   requestAnimationFrame(frame);
 }
+
+window.__POLY_MILITIA_ART_PASS_ACTIVE__=false;
+if(window.PolyMilitiaArtPass){
+  drawSoldier=window.PolyMilitiaArtPass.wrapSoldier(drawSoldier);
+  drawGunShapes=window.PolyMilitiaArtPass.wrapGunShapes(drawGunShapes);
+  drawBackground=window.PolyMilitiaArtPass.wrapBackground(drawBackground);
+  drawExplosions=window.PolyMilitiaArtPass.wrapExplosions(drawExplosions);
+  window.__POLY_MILITIA_ART_PASS_ACTIVE__=true;
+}
+
 boot();
 </script>
 </body>
