@@ -386,7 +386,10 @@
       this.captureErrors('final postprocess pass');
 
       // Preserve the resolved frame for temporal reprojection next tick.
-      this.bindTexture(0, this.historyTextures[nextHistoryIndex]);
+      // Unbind the active sampler program and write the history target on an
+      // unused texture unit to avoid a WebGL read/write feedback conflict.
+      gl.useProgram(null);
+      this.bindTexture(5, this.historyTextures[nextHistoryIndex]);
       gl.copyTexSubImage2D(
         gl.TEXTURE_2D, 0, 0, 0, 0, 0, this.width, this.height
       );
