@@ -112,6 +112,9 @@
       this.sourceHeight = 0;
       this.frameCount = 0;
       this.lastRenderTime = 0;
+      this.debugErrors = !!window.__POLY_MILITIA_AAA_DEBUG__;
+      this.frameErrors = [];
+      this.initErrors = [];
       this.maxPixels = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
         ? 1050000
         : 1850000;
@@ -166,6 +169,16 @@
       console.warn('[Poly Militia AAA] Falling back to the original Canvas2D renderer:', error);
     }
 
+    captureErrors(phase, destination) {
+      if (!this.debugErrors || !this.gl) return;
+      const errors = destination || this.frameErrors;
+      let code = this.gl.getError();
+      while (code !== this.gl.NO_ERROR && errors.length < 32) {
+        errors.push({ phase, code });
+        code = this.gl.getError();
+      }
+    }
+
     initialize() {
       const gl = this.gl;
       this.vao = gl.createVertexArray();
@@ -203,6 +216,7 @@
         gl.RGBA, gl.UNSIGNED_BYTE, makeEnvironmentMap(256, 128)
       );
       gl.generateMipmap(gl.TEXTURE_2D);
+      this.captureErrors('environment map generation', this.initErrors);
 
       this.configureTexture(this.materialTexture, gl.LINEAR);
       this.sceneTextures.forEach((texture) => this.configureTexture(texture, gl.LINEAR));
@@ -262,6 +276,7 @@
       allocate(this.materialTexture);
       this.sceneTextures.forEach(allocate);
       this.historyTextures.forEach(allocate);
+      this.captureErrors('render target texture allocation', this.initErrors);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.materialFramebuffer);
       gl.framebufferTexture2D(
@@ -273,6 +288,7 @@
       if (status !== gl.FRAMEBUFFER_COMPLETE) {
         throw new Error('WebGL material buffer is incomplete after allocation: ' + status);
       }
+      this.captureErrors('material framebuffer setup', this.initErrors);
       gl.viewport(0, 0, this.width, this.height);
       this.historyValid = false;
       this.historyIndex = 0;
@@ -309,6 +325,7 @@
       }
 
       const started = performance.now();
+      if (this.debugErrors) this.frameErrors = [];
       const currentSceneIndex = this.sceneIndex;
       const previousSceneIndex = this.historyValid
         ? this.previousSceneIndex
@@ -327,6 +344,7 @@
         gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.downsampleCanvas
       );
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      this.captureErrors('scene texture upload');
 
       // Pass 1: derive screen-space normal, roughness and metallic maps.
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.materialFramebuffer);
@@ -339,6 +357,7 @@
       gl.uniform1i(this.materialUniforms.scene, 0);
       gl.uniform2f(this.materialUniforms.texel, 1 / this.width, 1 / this.height);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.captureErrors('material normal roughness pass');
 
       // Pass 2: environment lighting, screen-space reflections/AO, bloom,
       // motion blur, temporal accumulation and the filmic output transform.
@@ -364,12 +383,14 @@
       gl.uniform1f(this.postUniforms.historyValid, this.historyValid ? 1 : 0);
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.captureErrors('final postprocess pass');
 
       // Preserve the resolved frame for temporal reprojection next tick.
       this.bindTexture(0, this.historyTextures[nextHistoryIndex]);
       gl.copyTexSubImage2D(
         gl.TEXTURE_2D, 0, 0, 0, 0, 0, this.width, this.height
       );
+      this.captureErrors('temporal history copy');
 
       this.historyIndex = nextHistoryIndex;
       this.previousSceneIndex = currentSceneIndex;
