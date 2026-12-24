@@ -115,6 +115,13 @@
       this.maxPixels = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
         ? 1050000
         : 1850000;
+      // Upload a GPU-budgeted downsample instead of the full DPR canvas.
+      // This keeps texSubImage2D dimensions aligned with the adaptive targets.
+      this.downsampleCanvas = document.createElement('canvas');
+      this.downsampleContext = this.downsampleCanvas.getContext('2d', {
+        alpha: false,
+        desynchronized: true
+      });
 
       this.canvas.style.display = 'none';
       this.canvas.style.pointerEvents = 'none';
@@ -239,6 +246,10 @@
 
       this.canvas.width = this.width;
       this.canvas.height = this.height;
+      this.downsampleCanvas.width = this.width;
+      this.downsampleCanvas.height = this.height;
+      this.downsampleContext.imageSmoothingEnabled = true;
+      this.downsampleContext.imageSmoothingQuality = 'high';
 
       const allocate = (texture) => {
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -307,10 +318,13 @@
       const time = Number(frameInfo && frameInfo.time) || 0;
 
       gl.bindVertexArray(this.vao);
+      this.downsampleContext.setTransform(1, 0, 0, 1, 0, 0);
+      this.downsampleContext.clearRect(0, 0, this.width, this.height);
+      this.downsampleContext.drawImage(sourceCanvas, 0, 0, this.width, this.height);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       this.bindTexture(0, this.sceneTextures[currentSceneIndex]);
       gl.texSubImage2D(
-        gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas
+        gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.downsampleCanvas
       );
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
 
