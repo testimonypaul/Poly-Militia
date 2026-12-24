@@ -156,7 +156,7 @@ try {
   // stays active at DPR 2, and capture the live game view rather than its menu.
   for (let index = 0; index < mapCount; index++) {
     const matchResult = await command('Runtime.evaluate', {
-      expression: "(async () => { const button=document.getElementById('mapPick').children[" + index + "]; if(!button)throw new Error('Map picker option missing.'); button.click(); settings.bots=7; settings.playerName='CI_RENDER'; document.getElementById('playerName').value='CI_RENDER'; startMatch(); await new Promise(resolve=>setTimeout(resolve,550)); const renderer=window.__POLY_MILITIA_AAA__; return {map:World.name,state,fighterCount:fighters.length,bots:settings.bots,rendererActive:!!(renderer&&renderer.active),rendererFrames:renderer&&renderer.frameCount,initErrors:renderer&&renderer.initErrors,frameErrors:renderer&&renderer.frameErrors}; })()",
+      expression: "(async () => { const button=document.getElementById('mapPick').children[" + index + "]; if(!button)throw new Error('Map picker option missing.'); button.click(); settings.bots=7; settings.playerName='CI_RENDER'; document.getElementById('playerName').value='CI_RENDER'; startMatch(); await new Promise(resolve=>setTimeout(resolve,550)); const renderer=window.__POLY_MILITIA_AAA__; return {map:World.name,state,fighterCount:fighters.length,bots:settings.bots,rendererActive:!!(renderer&&renderer.active),artPassActive:window.__POLY_MILITIA_ART_PASS_ACTIVE__===true,rendererFrames:renderer&&renderer.frameCount,initErrors:renderer&&renderer.initErrors,frameErrors:renderer&&renderer.frameErrors}; })()",
       awaitPromise: true,
       returnByValue: true
     });
@@ -166,7 +166,7 @@ try {
     const sample = matchResult.result?.value || null;
     console.log('MAP RENDER CHECK', JSON.stringify(sample));
     if (!sample || sample.map !== expectedMapNames[index] || sample.state !== 'playing' ||
-        sample.fighterCount !== 8 || sample.bots !== 7 || sample.rendererActive !== true ||
+        sample.fighterCount !== 8 || sample.bots !== 7 || sample.rendererActive !== true || sample.artPassActive !== true ||
         !Array.isArray(sample.initErrors) || sample.initErrors.length !== 0 ||
         !Array.isArray(sample.frameErrors) || sample.frameErrors.length !== 0) {
       throw new Error('Live rendering failed on ' + expectedMapNames[index] + ': ' + JSON.stringify(sample));
@@ -191,13 +191,13 @@ try {
   }
 
   const evaluation = await command('Runtime.evaluate', {
-    expression: "({postDisplay:document.getElementById('gamePost').style.display,rendererActive:!!(window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.active),rendererError:window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.error,frameCount:window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.frameCount,webglVersion:document.getElementById('gamePost').getContext('webgl2').getParameter(document.getElementById('gamePost').getContext('webgl2').VERSION),devicePixelRatio,sourceWidth:document.getElementById('game').width,sourceHeight:document.getElementById('game').height,outputWidth:document.getElementById('gamePost').width,outputHeight:document.getElementById('gamePost').height})",
+    expression: "({postDisplay:document.getElementById('gamePost').style.display,rendererActive:!!(window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.active),artPassActive:window.__POLY_MILITIA_ART_PASS_ACTIVE__===true,rendererError:window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.error,frameCount:window.__POLY_MILITIA_AAA__&&window.__POLY_MILITIA_AAA__.frameCount,webglVersion:document.getElementById('gamePost').getContext('webgl2').getParameter(document.getElementById('gamePost').getContext('webgl2').VERSION),devicePixelRatio,sourceWidth:document.getElementById('game').width,sourceHeight:document.getElementById('game').height,outputWidth:document.getElementById('gamePost').width,outputHeight:document.getElementById('gamePost').height})",
     returnByValue: true
   });
   const diagnostics = evaluation.result?.value || null;
   console.log(JSON.stringify({ diagnostics, runtimeExceptions, mapCoverage }, null, 2));
 
-  if (!diagnostics || diagnostics.rendererActive !== true ||
+  if (!diagnostics || diagnostics.rendererActive !== true || diagnostics.artPassActive !== true ||
       diagnostics.postDisplay !== 'block' ||
       !String(diagnostics.webglVersion || '').includes('WebGL 2') ||
       diagnostics.devicePixelRatio !== 2 ||
