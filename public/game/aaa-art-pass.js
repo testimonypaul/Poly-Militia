@@ -268,9 +268,12 @@
     ctx.globalCompositeOperation = 'screen';
 
     for (const solid of world.solids) {
-      if (!solid || solid.skip) continue;
+      // The game stores its rendered terrain as one atlas canvas and keeps
+      // the smaller rectangles as collision-only surface segments. Those
+      // segments are exactly what we need for visible platform bevels.
+      if (!solid || !solid.skip) continue;
       const r = solid.box || solid;
-      if (!r || r.w < 70 || r.w > world.W * 0.72 || r.h > 500) continue;
+      if (!r || r.w < 28 || r.w > world.W * 0.72 || r.h > 500) continue;
       if (r.x > left + vw + 24 || r.x + r.w < left - 24 ||
           r.y > top + vh + 24 || r.y + r.h < top - 24) continue;
 
