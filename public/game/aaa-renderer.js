@@ -332,6 +332,9 @@
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.materialFramebuffer);
       gl.viewport(0, 0, this.width, this.height);
       gl.useProgram(this.materialProgram);
+      // Do not leave the material render target bound as a sampled texture
+      // while writing into it on the next frame (WebGL feedback-loop guard).
+      this.bindTexture(1, null);
       this.bindTexture(0, this.sceneTextures[currentSceneIndex]);
       gl.uniform1i(this.materialUniforms.scene, 0);
       gl.uniform2f(this.materialUniforms.texel, 1 / this.width, 1 / this.height);
